@@ -211,6 +211,10 @@ input[type=time]{background:var(--card);border:2px solid var(--line);border-radi
 .howto h3:first-child{border-top:0;padding-top:0;margin-top:0}
 .howto ul{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:8px}
 .howto li{max-width:65ch}
+.howto .tbl{overflow-x:auto}
+.howto table{border-collapse:collapse;font-size:15px}
+.howto th,.howto td{border:1px solid var(--line);padding:6px 14px;text-align:left}
+.howto th{background:var(--paper);font-weight:900}
 /* 時間をえらぶ */
 .times{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;max-height:300px;overflow:auto;padding:2px}
 .tm{border:2px solid var(--line);background:var(--card);border-radius:10px;min-height:48px;padding:4px;font-family:var(--display);font-size:17px;font-variant-numeric:tabular-nums}
@@ -409,7 +413,7 @@ input[type=date]{background:var(--card);border:2px solid var(--line);border-radi
         <label class="field" for="c-gap">予約と予約のあいだの準備時間（分） <small>片付けや準備の時間。いらなければ0</small>
           <input type="number" id="c-gap" min="0" max="60" value="0" inputmode="numeric" style="max-width:140px">
         </label>
-        <label class="field" for="c-step">予約枠の刻み <small>受付画面に並ぶ時刻の間隔です</small>
+        <label class="field" for="c-step">予約枠の刻み <small>受付画面に並ぶ時刻の間隔です。メニューによって時間が違うときは、どの長さも割り切れる刻みを選んでください（20分と30分なら10分ごと）。くわしくは下の「使い方」の2へ</small>
           <select id="c-step" style="max-width:320px">
             <option value="0">メニューの時間に合わせる（おすすめ）</option>
             <option value="5">5分ごと</option>
@@ -453,12 +457,26 @@ input[type=date]{background:var(--card);border:2px solid var(--line);border-radi
         <ol>
           <li>当日ブースに置く端末（タブレットかスマホ）で、このページを開きます。ホーム画面に追加しておくと、当日すぐ開けます。</li>
           <li>「設定」を開いて、ブース名とメニュー（名前・時間・料金）を入れます。</li>
-          <li>出店時間（開始と終了）を入れます。必要なら、予約枠の刻みと準備時間も選びます。</li>
+          <li>出店時間（開始と終了）を入れます。メニューによって時間が違う場合は、下の「2」を見て予約枠の刻みも選びます。</li>
           <li>読み取ってほしいQRコード（公式LINEなど）と、あれば特典を入れます。</li>
           <li>「設定を保存する」を押します。「お客さん用の受付画面にする」で、見え方を確かめておきます。</li>
         </ol>
 
-        <h3>2. 当日の流れ</h3>
+        <h3>2. メニューによって時間が違うとき（大事）</h3>
+        <p>メニューごとに、時間を別々に入れられます。たとえばメニュー1は20分、メニュー2は30分、というふうに、設定の「メニュー」の行ごとに時間（分）を入れてください。予約が重ならないよう、時間は自動で調整されます。</p>
+        <p><b>長さの違うメニューがあるときは、「予約枠の刻み」を選び直してください。</b>「メニューの時間に合わせる」のままだと、予約と予約のあいだに使えないすき間ができることがあります。どのメニューの長さも割り切れる、いちばん大きい数を選ぶのが目安です。</p>
+        <div class="tbl"><table>
+          <thead><tr><th>メニューの長さ</th><th>おすすめの刻み</th></tr></thead>
+          <tbody>
+            <tr><td>20分と30分</td><td>10分ごと</td></tr>
+            <tr><td>15分と30分</td><td>15分ごと</td></tr>
+            <tr><td>10分と15分</td><td>5分ごと</td></tr>
+            <tr><td>30分と60分</td><td>30分ごと</td></tr>
+          </tbody>
+        </table></div>
+        <p>例：20分と30分のメニューで刻みを「10分ごと」にすると、どちらのメニューも 11:00、11:10、11:20… から選べます。30分のメニューが 11:00 に入ったら、次の予約は 11:30 ちょうどから入れられます。</p>
+
+        <h3>3. 当日の流れ</h3>
         <ol>
           <li>準備したときと同じ端末・同じアプリ（SafariやChromeなど）で、このページを開きます。</li>
           <li>設定の出店時間が、今日の時間になっているか確かめます。</li>
@@ -467,7 +485,7 @@ input[type=date]{background:var(--card);border:2px solid var(--line);border-radi
           <li>予約完了の画面を写真に撮ってもらいます。あとは、その時刻に戻ってきてもらうだけです。</li>
         </ol>
 
-        <h3>3. 設定を直したい・予約を見たいとき</h3>
+        <h3>4. 設定を直したい・予約を見たいとき</h3>
         <p><b>受付画面のいちばん下、右下にある「出店者用」を1秒ほど長押し</b>すると、この画面に戻れます（パソコンではマウスを押したままにします）。</p>
         <ul>
           <li><b>メニュー・料金・出店時間を直す</b>：「設定」で直して「設定を保存する」。</li>
@@ -478,7 +496,7 @@ input[type=date]{background:var(--card);border:2px solid var(--line);border-radi
           <li><b>受付をいったん止める</b>：「設定」の「受付中にする」を外して保存します。</li>
         </ul>
 
-        <h3>4. 当日のコツ</h3>
+        <h3>5. 当日のコツ</h3>
         <ul>
           <li>端末の自動ロック（画面が消える設定）を切って、充電しながら使います。</li>
           <li>お客さんが立ったまま押せる高さに、スタンドなどで立てかけます。</li>
@@ -487,7 +505,7 @@ input[type=date]{background:var(--card);border:2px solid var(--line);border-radi
           <li>QRコードは、予約完了の画面にも出ます。写真を撮るついでに読み取ってもらえます。</li>
         </ul>
 
-        <h3>5. こんなときは</h3>
+        <h3>6. こんなときは</h3>
         <ul>
           <li><b>「本日の受付時間は終わりました」と出て予約できない</b>：出店時間の終了を過ぎています。「設定」で出店時間を直してください。</li>
           <li><b>設定や予約が消えて、空っぽになっている</b>：準備したときと違う端末やアプリで開いています（LINEの中で開いた場合も別になります）。準備したときと同じもので開いてください。</li>
