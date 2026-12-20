@@ -424,6 +424,7 @@ input[type=date]{background:var(--card);border:2px solid var(--line);border-radi
             <option value="60">60分ごと</option>
           </select>
         </label>
+        <label class="check" for="c-showmenu"><input type="checkbox" id="c-showmenu" checked> <span>受付画面の予約者の横に、選んだメニューを出す<small style="display:block;font-weight:500;color:var(--muted)">受付画面はほかのお客さんからも見えます。誰がどのメニューを選んだか見せたくない場合は、外してください。出店者画面には、いつでもメニューが出ます</small></span></label>
         <label class="check" for="c-lanes"><input type="checkbox" id="c-lanes"> <span>メニューごとに別々の予約枠にする<small style="display:block;font-weight:500;color:var(--muted)">メニューごとに担当者が違うブース向け。同じ時間に、メニューごとに1件ずつ予約できます</small></span></label>
         <div style="display:flex;flex-direction:column;gap:6px">
           <span class="lbl-b">出店時間 <small style="font-weight:500;color:var(--muted)">この時間の中で予約枠を作ります。終了を過ぎると、その日は予約できなくなります</small></span>
@@ -494,6 +495,7 @@ input[type=date]{background:var(--card);border:2px solid var(--line);border-radi
           <li><b>先に受けた予約を入れる</b>：「予約を手で入れる」で、日付と時刻を指定します。</li>
           <li><b>休憩を取る</b>：「休憩を入れる」で、時刻と長さを指定します。その間は予約が入りません。</li>
           <li><b>受付をいったん止める</b>：「設定」の「受付中にする」を外して保存します。</li>
+          <li><b>誰がどのメニューを選んだか、ほかのお客さんに見せたくない</b>：「設定」の「受付画面の予約者の横に、選んだメニューを出す」を外して保存します。受付画面には時刻・番号・お名前だけが出るようになります。出店者画面には、いつでもメニューが出ます。</li>
         </ul>
 
         <h3>5. 当日のコツ</h3>
@@ -501,7 +503,7 @@ input[type=date]{background:var(--card);border:2px solid var(--line);border-radi
           <li>端末の自動ロック（画面が消える設定）を切って、充電しながら使います。</li>
           <li>お客さんが立ったまま押せる高さに、スタンドなどで立てかけます。</li>
           <li>施術が長引きやすいメニューがあるなら、「準備時間」を数分入れておくと、次の方を待たせにくくなります。</li>
-          <li>受付画面には「ただいまの方」と「このあとのご予約」が出るので、お客さんが自分で順番を確かめられます。</li>
+          <li>受付画面には「ただいまの方」と「このあとのご予約」が出るので、お客さんが自分で順番を確かめられます。お名前はニックネームでも大丈夫、と声をかけると安心してもらえます。</li>
           <li>QRコードは、予約完了の画面にも出ます。写真を撮るついでに読み取ってもらえます。</li>
         </ul>
 
@@ -551,7 +553,7 @@ const S = {
   kind: "loading",            // loading | db | device | memory
   day: today(),
   bookings: new Map(),        // id -> 予約
-  cfg: {booth: "", open: true, start: "", close: "", gap: 0, step: 0, lanes: false, menus: [], qrs: []},
+  cfg: {booth: "", open: true, start: "", close: "", gap: 0, step: 0, lanes: false, showMenu: true, menus: [], qrs: []},
   cfgLoaded: false,
   cfgDirty: false,
   counter: {day: "", last: 0},
@@ -609,6 +611,7 @@ function cleanCfg(d){
     booth: typeof d.booth === "string" ? d.booth.slice(0, 30) : "",
     open: d.open !== false,
     lanes: d.lanes === true,
+    showMenu: d.showMenu !== false,
     step: [5, 10, 15, 20, 30, 60].includes(Number(d.step)) ? Number(d.step) : 0,
     start: /^\d{1,2}:\d{2}$/.test(d.start || "") ? d.start : "",
     close: /^\d{1,2}:\d{2}$/.test(d.close || "") ? d.close : "",
@@ -777,16 +780,16 @@ function render(){
   if (!cur){ knum.textContent = "空いています"; $("k-now-sub").textContent = next.length ? "次のご予約は " + hm(next[0].start) + " から" : "ご予約をどうぞ"; }
   else if (curs.length > 1){ knum.textContent = "ご案内中"; $("k-now-sub").textContent = curs.map(b => b.kind === "break" ? "休憩" : b.no + "番").join("・"); }
   else if (cur.kind === "break"){ knum.textContent = "休憩中"; $("k-now-sub").textContent = hm(cur.end) + " に戻ります"; }
-  else { knum.textContent = cur.no; $("k-now-sub").textContent = cur.name + " 様・" + cur.menu + "（" + hm(cur.end) + " まで）"; }
+  else { knum.textContent = cur.no; $("k-now-sub").textContent = S.cfg.showMenu ? cur.name + " 様・" + cur.menu + "（" + hm(cur.end) + " まで）" : cur.name + " 様・" + hm(cur.end) + " まで"; }
 
-  paint($("k-upnext"), JSON.stringify([next.map(b => [b.id, b.start, b.name]), S.cfg.lanes]), () =>
+  paint($("k-upnext"), JSON.stringify([next.map(b => [b.id, b.start, b.name]), S.cfg.showMenu]), () =>
     next.length ? next.map(b => {
       const u = el("div", "u");
       u.append(el("span", "t", hm(b.start)));
       if (b.kind === "break") u.append(el("span", "w", "休憩（" + hm(b.end) + " まで）"));
       else {
         const w = el("span", "w", b.name + " 様");
-        w.append(el("span", "m", b.menu + "・" + b.minutes + "分"));
+        if (S.cfg.showMenu) w.append(el("span", "m", b.menu + "・" + b.minutes + "分"));
         u.append(el("span", "n", b.no + "番"), w);
       }
       return u;
@@ -989,6 +992,7 @@ function fillConfigForm(){
   $("c-close").value = S.cfg.close ? S.cfg.close.padStart(5, "0") : "";
   $("c-start").value = S.cfg.start ? S.cfg.start.padStart(5, "0") : "";
   $("c-lanes").checked = S.cfg.lanes;
+  $("c-showmenu").checked = S.cfg.showMenu;
   $("c-step").value = String(S.cfg.step);
   $("c-open").checked = S.cfg.open;
   for (let i = 0; i < MENU_ROWS; i++){
@@ -1026,7 +1030,7 @@ $("c-form").addEventListener("submit", async e => {
   }
   const st = $("c-start").value, cl = $("c-close").value;
   if (st && cl && timeOn(S.day, cl) <= timeOn(S.day, st)){ msg.textContent = "出店時間の終了は、開始よりあとの時刻にしてください。"; $("c-close").focus(); return; }
-  const cfg = cleanCfg({booth: $("c-booth").value.trim(), open: $("c-open").checked, lanes: $("c-lanes").checked, step: $("c-step").value, start: st, close: $("c-close").value, gap: $("c-gap").value, menus, qrs});
+  const cfg = cleanCfg({booth: $("c-booth").value.trim(), open: $("c-open").checked, lanes: $("c-lanes").checked, showMenu: $("c-showmenu").checked, step: $("c-step").value, start: st, close: $("c-close").value, gap: $("c-gap").value, menus, qrs});
   $("c-save").disabled = true;
   try {
     if (S.kind === "db") await S.db.doc("config/main").set(cfg);
