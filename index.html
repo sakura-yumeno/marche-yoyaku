@@ -173,7 +173,8 @@ details .body{padding:4px 0 14px;display:flex;flex-direction:column;gap:14px}
 .upnext .u{display:flex;gap:12px;align-items:baseline;background:rgba(255,255,255,.14);border-radius:10px;padding:8px 12px;font-weight:700}
 .upnext .u .t{font-family:var(--display);font-variant-numeric:tabular-nums;font-size:20px;flex:none}
 .upnext .u .n{flex:none}
-.upnext .u .w{min-width:0;overflow-wrap:anywhere}
+.upnext .u .w{min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.upnext .u .m{display:block;font-size:13px;font-weight:500;opacity:.9}
 .upnext .none{opacity:.85;font-weight:700}
 .ticket .num.small{font-size:clamp(34px,5vw,50px);margin:16px 0 12px;white-space:nowrap}
 .setup{background:var(--sun);color:var(--sun-ink);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;font-weight:700}
@@ -758,14 +759,18 @@ function render(){
   if (!cur){ knum.textContent = "空いています"; $("k-now-sub").textContent = next.length ? "次のご予約は " + hm(next[0].start) + " から" : "ご予約をどうぞ"; }
   else if (curs.length > 1){ knum.textContent = "ご案内中"; $("k-now-sub").textContent = curs.map(b => b.kind === "break" ? "休憩" : b.no + "番").join("・"); }
   else if (cur.kind === "break"){ knum.textContent = "休憩中"; $("k-now-sub").textContent = hm(cur.end) + " に戻ります"; }
-  else { knum.textContent = cur.no; $("k-now-sub").textContent = cur.name + " 様・" + hm(cur.end) + " まで"; }
+  else { knum.textContent = cur.no; $("k-now-sub").textContent = cur.name + " 様・" + cur.menu + "（" + hm(cur.end) + " まで）"; }
 
   paint($("k-upnext"), JSON.stringify([next.map(b => [b.id, b.start, b.name]), S.cfg.lanes]), () =>
     next.length ? next.map(b => {
       const u = el("div", "u");
       u.append(el("span", "t", hm(b.start)));
       if (b.kind === "break") u.append(el("span", "w", "休憩（" + hm(b.end) + " まで）"));
-      else u.append(el("span", "n", b.no + "番"), el("span", "w", b.name + " 様" + (S.cfg.lanes ? "（" + b.menu + "）" : "")));
+      else {
+        const w = el("span", "w", b.name + " 様");
+        w.append(el("span", "m", b.menu + "・" + b.minutes + "分"));
+        u.append(el("span", "n", b.no + "番"), w);
+      }
       return u;
     }) : [el("div", "none", "まだご予約はありません")]);
   $("k-count").textContent = next.filter(b => b.kind === "visit").length + "件";
