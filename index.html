@@ -225,6 +225,7 @@ input[type=date]{background:var(--card);border:2px solid var(--line);border-radi
   <div class="wrap">
     <div class="board">
       <div class="booth" id="k-booth">ご予約受付</div>
+      <div id="k-hours" style="font-weight:700;margin-top:-8px"></div>
       <h2>ただいま</h2>
       <div class="ticket" style="--notch:var(--leaf)">
         <div class="lbl" id="k-now-lbl">受付番号</div>
@@ -413,7 +414,7 @@ input[type=date]{background:var(--card);border:2px solid var(--line);border-radi
         </label>
         <label class="check" for="c-lanes"><input type="checkbox" id="c-lanes"> <span>メニューごとに別々の予約枠にする<small style="display:block;font-weight:500;color:var(--muted)">メニューごとに担当者が違うブース向け。同じ時間に、メニューごとに1件ずつ予約できます</small></span></label>
         <div style="display:flex;flex-direction:column;gap:6px">
-          <span class="lbl-b">出店時間 <small style="font-weight:500;color:var(--muted)">この時間の中で予約枠を作ります。当日入れてください</small></span>
+          <span class="lbl-b">出店時間 <small style="font-weight:500;color:var(--muted)">この時間の中で予約枠を作ります。終了を過ぎると、その日は予約できなくなります</small></span>
           <div class="inline">
             <label class="field" for="c-start" style="flex:0 1 180px">開始
               <input type="time" id="c-start">
@@ -730,7 +731,12 @@ function render(){
   const full = ready && menus.length > 0 && firsts.length === 0;
   $("k-setup").hidden = !noMenu;
   $("k-closed").hidden = !(ready && !noMenu && (!S.cfg.open || full));
-  $("k-closed").textContent = full && S.cfg.open ? "本日の予約枠はすべて埋まりました。ありがとうございました。" : "ただいま受付をお休みしています。";
+  const over = full && slots.every(l => l.length === 0);
+  const hours = S.cfg.start && S.cfg.close ? "（本日の受付時間 " + S.cfg.start.replace(/^0/, "") + "〜" + S.cfg.close.replace(/^0/, "") + "）" : "";
+  $("k-closed").textContent = !S.cfg.open ? "ただいま受付をお休みしています。"
+    : over ? "本日の受付時間は終わりました。ありがとうございました。" + hours
+    : "本日の予約枠はすべて埋まりました。ありがとうございました。";
+  $("k-hours").textContent = S.cfg.start && S.cfg.close ? "本日の受付 " + S.cfg.start.replace(/^0/, "") + "〜" + S.cfg.close.replace(/^0/, "") : "";
   $("k-fields").hidden = noMenu;
   paint($("k-opts"), JSON.stringify([menus, freeCount, S.sel, S.cfg.open]), () =>
     menus.map((m, i) => {
@@ -739,7 +745,7 @@ function render(){
       b.disabled = !freeCount[i] || !S.cfg.open;
       const left = el("span");
       left.append(el("b", null, m.name), el("span", "meta", m.minutes + "分・" + yen(m.price)));
-      b.append(left, el("span", "when", freeCount[i] ? "空き" + freeCount[i] + "枠" : "満席"));
+      b.append(left, el("span", "when", freeCount[i] ? "空き" + freeCount[i] + "枠" : slots[i].length ? "満席" : "受付終了"));
       b.addEventListener("click", () => { S.sel = i; S.selTime = null; render(); });
       return b;
     }));
@@ -751,7 +757,7 @@ function render(){
       b.setAttribute("aria-label", hm(x.t) + (x.free ? "" : "（予約済み）"));
       b.addEventListener("click", () => { S.selTime = x.t; render(); });
       return b;
-    }) : [el("div", "none", menus.length ? "本日の予約枠は終わりました。" : "")]);
+    }) : [el("div", "none", menus.length ? "選べる時間がありません。" : "")]);
   const ks = $("k-submit");
   ks.disabled = !ready || !S.cfg.open || S.selTime == null || busy.kiosk;
   ks.textContent = !ready ? "準備中…" : S.selTime == null ? "予約する" : hm(S.selTime) + " で予約する";
