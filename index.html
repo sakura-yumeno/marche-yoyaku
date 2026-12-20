@@ -205,7 +205,11 @@ input[type=time]{background:var(--card);border:2px solid var(--line);border-radi
 @media (max-width:520px){.qrow{grid-template-columns:minmax(0,1fr)}}
 .qr .perk{font-style:normal;font-size:13px;line-height:1.35;background:var(--sun);color:var(--sun-ink);border-radius:8px;padding:4px 8px;overflow-wrap:anywhere;width:100%}
 .howto ol{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:8px}
-.howto p{color:var(--muted);font-size:15px}
+.howto p{font-size:15px;max-width:65ch}
+.howto h3{font-size:16px;font-weight:900;margin-top:6px;padding-top:12px;border-top:1px solid var(--line)}
+.howto h3:first-child{border-top:0;padding-top:0;margin-top:0}
+.howto ul{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:8px}
+.howto li{max-width:65ch}
 /* 時間をえらぶ */
 .times{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;max-height:300px;overflow:auto;padding:2px}
 .tm{border:2px solid var(--line);background:var(--card);border-radius:10px;min-height:48px;padding:4px;font-family:var(--display);font-size:17px;font-variant-numeric:tabular-nums}
@@ -248,6 +252,7 @@ input[type=date]{background:var(--card);border:2px solid var(--line);border-radi
       <div class="setup" id="k-setup" hidden>
         <span>まだメニューが登録されていません。出店者の方は、先にブース名とメニューを登録してください。</span>
         <button type="button" class="btn" id="k-setup-go">設定をはじめる</button>
+        <button type="button" class="btn quiet" id="k-howto-go" style="background:transparent;border-color:var(--sun-ink)">使い方を見る</button>
       </div>
       <div class="closed" id="k-closed" hidden>ただいま受付をお休みしています。</div>
       <div id="k-fields" style="display:flex;flex-direction:column;gap:16px">
@@ -440,18 +445,55 @@ input[type=date]{background:var(--card);border:2px solid var(--line);border-radi
       </form>
     </details>
 
-    <details class="howto">
-      <summary>はじめての方へ（使い方）</summary>
+    <details class="howto" id="howto">
+      <summary>使い方（はじめての方へ・当日のコツ）</summary>
       <div class="body">
+        <h3>1. 前の日までに準備する</h3>
         <ol>
-          <li>上の「設定」を開いて、ブース名とメニュー（名前・時間・料金）を入れて「設定を保存する」を押します。</li>
-          <li>同じ設定で、出店時間（開始と終了）を入れます。読み取ってほしいQRコード（公式LINEなど）や特典もここです。</li>
-          <li>「お客さん用の受付画面にする」を押して、この端末をブースの見える場所に置きます。</li>
-          <li>お客さんがメニューと空いている時間を選んで名前を入れると、予約が入ります。あとは時刻に戻ってきてもらうだけです。</li>
-          <li>先に受けた予約は「予約を手で入れる」から、休憩は「休憩を入れる」から入れておけます。</li>
-          <li>この画面に戻るときは、受付画面の右下にある「出店者用」を長押しします。</li>
+          <li>当日ブースに置く端末（タブレットかスマホ）で、このページを開きます。ホーム画面に追加しておくと、当日すぐ開けます。</li>
+          <li>「設定」を開いて、ブース名とメニュー（名前・時間・料金）を入れます。</li>
+          <li>出店時間（開始と終了）を入れます。必要なら、予約枠の刻みと準備時間も選びます。</li>
+          <li>読み取ってほしいQRコード（公式LINEなど）と、あれば特典を入れます。</li>
+          <li>「設定を保存する」を押します。「お客さん用の受付画面にする」で、見え方を確かめておきます。</li>
         </ol>
-        <p>設定と予約は、この端末のこのブラウザの中だけに入ります。当日はいつも同じ端末・同じアプリで開いてください。画面が消えないよう、自動ロックを切って充電しながら使うと安心です。</p>
+
+        <h3>2. 当日の流れ</h3>
+        <ol>
+          <li>準備したときと同じ端末・同じアプリ（SafariやChromeなど）で、このページを開きます。</li>
+          <li>設定の出店時間が、今日の時間になっているか確かめます。</li>
+          <li>「お客さん用の受付画面にする」を押して、端末をブースの見える場所に置きます。</li>
+          <li>お客さんが、メニュー → 空いている時間 → お名前の順に選んで「予約する」を押します。</li>
+          <li>予約完了の画面を写真に撮ってもらいます。あとは、その時刻に戻ってきてもらうだけです。</li>
+        </ol>
+
+        <h3>3. 設定を直したい・予約を見たいとき</h3>
+        <p><b>受付画面のいちばん下、右下にある「出店者用」を1秒ほど長押し</b>すると、この画面に戻れます（パソコンではマウスを押したままにします）。</p>
+        <ul>
+          <li><b>メニュー・料金・出店時間を直す</b>：「設定」で直して「設定を保存する」。</li>
+          <li><b>予約を取り消す</b>：「本日の予約」の「取り消し」。その時間はまた予約できるようになります。間違えたら「元に戻す」。</li>
+          <li><b>お客さんが来なかった</b>：「来なかった」を押すと、売上見込みから外れます。</li>
+          <li><b>先に受けた予約を入れる</b>：「予約を手で入れる」で、日付と時刻を指定します。</li>
+          <li><b>休憩を取る</b>：「休憩を入れる」で、時刻と長さを指定します。その間は予約が入りません。</li>
+          <li><b>受付をいったん止める</b>：「設定」の「受付中にする」を外して保存します。</li>
+        </ul>
+
+        <h3>4. 当日のコツ</h3>
+        <ul>
+          <li>端末の自動ロック（画面が消える設定）を切って、充電しながら使います。</li>
+          <li>お客さんが立ったまま押せる高さに、スタンドなどで立てかけます。</li>
+          <li>施術が長引きやすいメニューがあるなら、「準備時間」を数分入れておくと、次の方を待たせにくくなります。</li>
+          <li>受付画面には「ただいまの方」と「このあとのご予約」が出るので、お客さんが自分で順番を確かめられます。</li>
+          <li>QRコードは、予約完了の画面にも出ます。写真を撮るついでに読み取ってもらえます。</li>
+        </ul>
+
+        <h3>5. こんなときは</h3>
+        <ul>
+          <li><b>「本日の受付時間は終わりました」と出て予約できない</b>：出店時間の終了を過ぎています。「設定」で出店時間を直してください。</li>
+          <li><b>設定や予約が消えて、空っぽになっている</b>：準備したときと違う端末やアプリで開いています（LINEの中で開いた場合も別になります）。準備したときと同じもので開いてください。</li>
+          <li><b>どのメニューも同じ時間しか選べない</b>：ひとりで担当するブースでは正しい動きです。メニューごとに担当者が違う場合は、「設定」の「メニューごとに別々の予約枠にする」をオンにします。</li>
+          <li><b>QRコードが出ない</b>：リンクが https:// から始まっているか確かめてください。</li>
+        </ul>
+        <p>設定と予約がどこに保存されているかは、「設定」のいちばん下に書いてあります。「この端末の中」の場合、ブラウザのデータを消すと設定も予約も消えます。</p>
       </div>
     </details>
   </div>
@@ -996,6 +1038,7 @@ function showView(){
 }
 addEventListener("hashchange", showView);
 $("to-kiosk").addEventListener("click", () => { location.hash = "#uketsuke"; });
+$("k-howto-go").addEventListener("click", () => { location.hash = "#staff"; $("howto").open = true; $("howto").scrollIntoView(); });
 $("k-setup-go").addEventListener("click", () => { location.hash = "#staff"; $("settings").open = true; $("c-booth").focus(); });
 {
   // お客さんがうっかり開かないよう、出店者画面へは長押しで入る
