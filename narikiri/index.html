@@ -30,14 +30,14 @@ button:focus-visible{outline:3px solid var(--terra);outline-offset:2px}
 </style>
 <p class="kick">なりきり講座</p>
 <h1>セリフ</h1>
-<p class="how">文字を指でなぞると色がつきます。もう一度なぞると消えます。</p>
+<p class="how">文字を横に指でなぞると色がつきます。もう一度なぞると消えます。1文字だけならタップでOK。</p>
 <div class="pens" role="group" aria-label="ペン">
 <button id="pen1" aria-pressed="true"><span class="sw" style="background:var(--p1)"></span>ペン1</button>
 <button id="pen2" aria-pressed="false"><span class="sw" style="background:var(--p2)"></span>ペン2</button>
 </div>
 
 <style>
-.text{background:var(--card);border-radius:20px;padding:24px 20px;box-shadow:0 5px 0 var(--line);font-size:24px;line-height:2.1;font-weight:500;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
+.text{background:var(--card);border-radius:20px;padding:24px 20px;box-shadow:0 5px 0 var(--line);font-size:24px;line-height:2.1;font-weight:500;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:crosshair}
 .text span{border-radius:3px;transition:background .12s}
 .text span.m1{background:var(--p1)}
 .text span.m2{background:var(--p2)}
@@ -78,7 +78,7 @@ function render(){
   document.getElementById('pen2').setAttribute('aria-pressed',st.pen===2);
 }
 const key=()=>st.pen===1?'m1':'m2';
-let painting=false,mode=true,touched=new Set(),last=null;
+let painting=false,pending=false,mode=true,touched=new Set(),last=null,start=null,sx=0,sy=0;
 function hit(x,y){const el=document.elementFromPoint(x,y);return el&&el.parentNode===box&&el.dataset.i!=null?+el.dataset.i:null}
 function apply(i){
   if(i==null||touched.has(i))return;touched.add(i);
@@ -87,13 +87,28 @@ function apply(i){
 }
 box.addEventListener('pointerdown',e=>{
   const i=hit(e.clientX,e.clientY);if(i==null)return;
-  painting=true;touched=new Set();last=i;mode=!st[key()].includes(i);
-  try{box.setPointerCapture(e.pointerId)}catch(x){}
-  apply(i);e.preventDefault();
+  pending=true;painting=false;start=i;sx=e.clientX;sy=e.clientY;
 });
-box.addEventListener('pointermove',e=>{if(!painting)return;const i=hit(e.clientX,e.clientY);if(i==null)return;if(last!=null&&Math.abs(i-last)<=8){const a=Math.min(i,last),z=Math.max(i,last);for(let k=a;k<=z;k++)apply(k)}else apply(i);last=i});
-const end=()=>{if(painting){painting=false;save()}};
-box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
+box.addEventListener('pointermove',e=>{
+  if(pending){
+    const dx=Math.abs(e.clientX-sx),dy=Math.abs(e.clientY-sy);
+    if(dx>8&&dx>dy){
+      pending=false;painting=true;touched=new Set();last=start;mode=!st[key()].includes(start);
+      try{box.setPointerCapture(e.pointerId)}catch(x){}
+      apply(start);
+    }else if(dy>8){pending=false;return}
+  }
+  if(!painting)return;
+  const i=hit(e.clientX,e.clientY);if(i==null)return;
+  if(last!=null&&Math.abs(i-last)<=8){const a=Math.min(i,last),z=Math.max(i,last);for(let k=a;k<=z;k++)apply(k)}else apply(i);
+  last=i;
+});
+box.addEventListener('pointerup',()=>{
+  if(pending){touched=new Set();mode=!st[key()].includes(start);apply(start);save()}
+  else if(painting)save();
+  pending=false;painting=false;
+});
+box.addEventListener('pointercancel',()=>{if(painting)save();pending=false;painting=false});
 document.getElementById('pen1').onclick=()=>{st.pen=1;render();save()};
 document.getElementById('pen2').onclick=()=>{st.pen=2;render();save()};
 document.getElementById('clearPen').onclick=()=>{st[key()]=[];render();save()};
