@@ -94,7 +94,8 @@ input[type=text]:focus,input[type=number]:focus{border-color:var(--leaf)}
 /* 受付画面 */
 #view-kiosk .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 28px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
 @media (min-width:820px){#view-kiosk .wrap{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start;padding-top:28px}}
-.booth{font-family:var(--display);font-size:clamp(24px,4vw,36px)}
+.booth{font-family:var(--display);font-size:clamp(20px,2.6vw,28px);line-height:1.35;text-wrap:balance;overflow-wrap:anywhere}
+.booth.long{font-size:clamp(17px,2vw,22px)}
 .board{background:var(--leaf);color:var(--leaf-ink);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:16px}
 .board h2{font-size:17px;letter-spacing:.1em}
 .board .others{font-weight:700;min-height:1.6em}
@@ -707,6 +708,7 @@ function render(){
 
   /* 受付画面 */
   $("k-booth").textContent = booth;
+  $("k-booth").classList.toggle("long", booth.length > 14);
   const knum = $("k-now"), cur = curs[0];
   knum.classList.toggle("small", curs.length !== 1 || cur.kind === "break");
   $("k-now-lbl").textContent = curs.length === 1 && cur.kind === "visit" ? "受付番号" : "ただいま";
