@@ -92,11 +92,11 @@ box.addEventListener('pointerdown',e=>{
 box.addEventListener('pointermove',e=>{
   if(pending){
     const dx=Math.abs(e.clientX-sx),dy=Math.abs(e.clientY-sy);
-    if(dx>8&&dx>dy){
+    if(dx>12&&dx>dy*1.5){
       pending=false;painting=true;touched=new Set();last=start;mode=!st[key()].includes(start);
       try{box.setPointerCapture(e.pointerId)}catch(x){}
       apply(start);
-    }else if(dy>8){pending=false;return}
+    }else if(dy>6&&dy>=dx){pending=false;return}
   }
   if(!painting)return;
   const i=hit(e.clientX,e.clientY);if(i==null)return;
