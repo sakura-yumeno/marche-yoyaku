@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>マルシェ時間予約</title>
+<meta name="claude:search" content="マルシェやイベントの出店ブースに置いて使う、無人の当日時間予約アプリ。お客さんがタブレットやスマホでメニューと空いている時間を選んで名前を入れると予約でき、その時刻にブースへ戻ってくる。出店者はメニュー名・所要時間・料金・終了時刻と、出店時間、公式LINEやサイトへのQRコードと特典のひとことを登録でき、事前予約の手入力や休憩、取り消しもできる。日除けテントの縞模様と紙の整理券をモチーフにした緑と黄色の画面。順番待ち、整理券、予約受付システムとも呼ばれる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* 設計メモ: 日除けテントの縞の下に「呼び出し中の番号」と「受付フォーム」を並べる。番号はいつも紙の整理券の上に出す。 */
+:root{
+  --paper:#EDF1E8;      /* 地の色 */
+  --card:#FFFFFF;       /* 面 */
+  --ink:#15251E;        /* 文字 */
+  --muted:#5C6B62;      /* 補助文字 */
+  --line:#CFD8CC;       /* 罫線 */
+  --leaf:#1E5A43;       /* 主役の緑 */
+  --leaf-ink:#FFFFFF;   /* 緑の上の文字 */
+  --sun:#F4BE1B;        /* 差し色の黄 */
+  --sun-ink:#2A2000;    /* 黄の上の文字 */
+  --stripe:#FFFFFF;     /* テントの白縞 */
+  --ticket:#FFFDF4;     /* 整理券の紙 */
+  --ticket-ink:#15251E;
+  --warn:#B3261E;       /* 注意・取り消し */
+  --warn-bg:#FBE9E7;
+  --ok:#1E6B3A;
+  --display:"Dela Gothic One","Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
+  --body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Meiryo",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0F1A15; --card:#18261F; --ink:#EAF1EA; --muted:#9FB0A5; --line:#2D4036;
+    --leaf:#2F7A5C; --leaf-ink:#FFFFFF; --sun:#F4BE1B; --sun-ink:#2A2000; --stripe:#E9EFE6;
+    --ticket:#FFFDF4; --ticket-ink:#15251E; --warn:#FF8A80; --warn-bg:#3A1C19; --ok:#7BD49A;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0F1A15; --card:#18261F; --ink:#EAF1EA; --muted:#9FB0A5; --line:#2D4036;
+  --leaf:#2F7A5C; --leaf-ink:#FFFFFF; --sun:#F4BE1B; --sun-ink:#2A2000; --stripe:#E9EFE6;
+  --ticket:#FFFDF4; --ticket-ink:#15251E; --warn:#FF8A80; --warn-bg:#3A1C19; --ok:#7BD49A;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-weight:500;font-size:17px;line-height:1.6;-webkit-text-size-adjust:100%}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{text-wrap:balance;line-height:1.3}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+.num{font-family:var(--display);font-variant-numeric:tabular-nums;line-height:1}
+
+/* テント */
+.awning{height:44px;background:repeating-linear-gradient(90deg,var(--leaf) 0 28px,var(--stripe) 28px 56px);
+  -webkit-mask:radial-gradient(circle 14px at 14px calc(100% - 14px),#000 97%,#0000) 0 0/28px 100%,linear-gradient(#000 0 0) top/100% calc(100% - 14px) no-repeat;
+  mask:radial-gradient(circle 14px at 14px calc(100% - 14px),#000 97%,#0000) 0 0/28px 100%,linear-gradient(#000 0 0) top/100% calc(100% - 14px) no-repeat}
+.awning-wrap{filter:drop-shadow(0 3px 0 rgba(0,0,0,.12))}
+
+.note{margin:12px 16px 0;padding:10px 14px;border-radius:10px;background:var(--sun);color:var(--sun-ink);font-weight:700;font-size:15px}
+.note.bad{background:var(--warn-bg);color:var(--warn)}
+
+/* ボタン */
+.btn{border:2px solid var(--leaf);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 16px;font-weight:700;min-height:48px}
+.btn.primary{background:var(--leaf);color:var(--leaf-ink)}
+.btn.sun{background:var(--sun);border-color:var(--sun);color:var(--sun-ink)}
+.btn.quiet{border-color:var(--line)}
+.btn.danger{border-color:var(--warn);color:var(--warn)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.big{font-size:22px;padding:18px 20px;min-height:68px;width:100%}
+
+/* 入力 */
+label.field{display:flex;flex-direction:column;gap:6px;font-weight:700}
+label.field small{font-weight:500;color:var(--muted)}
+input[type=text],input[type=number]{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;min-height:52px;width:100%;min-width:0}
+input[type=text]:focus,input[type=number]:focus{border-color:var(--leaf)}
+.stepper{display:flex;gap:8px;align-items:center}
+.stepper input{width:76px;text-align:center;font-family:var(--display);font-size:24px;padding:6px}
+.stepper button{width:52px;min-height:52px;padding:0;font-size:26px;line-height:1}
+.err{color:var(--warn);font-weight:700;min-height:1.6em}
+
+/* 整理券 */
+.ticket{position:relative;background:var(--ticket);color:var(--ticket-ink);border-radius:14px;padding:20px 28px;text-align:center}
+.ticket::before,.ticket::after{content:"";position:absolute;top:50%;width:24px;height:24px;border-radius:50%;background:var(--notch,var(--leaf));transform:translateY(-50%)}
+.ticket::before{left:-12px}.ticket::after{right:-12px}
+.ticket .lbl{font-weight:700;font-size:15px;letter-spacing:.12em}
+.ticket .num{font-size:clamp(72px,16vw,150px);margin:6px 0 2px}
+.ticket .sub{font-weight:700}
+
+/* 受付画面 */
+#view-kiosk .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 28px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media (min-width:820px){#view-kiosk .wrap{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start;padding-top:28px}}
+.booth{font-family:var(--display);font-size:clamp(24px,4vw,36px)}
+.board{background:var(--leaf);color:var(--leaf-ink);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:16px}
+.board h2{font-size:17px;letter-spacing:.1em}
+.board .others{font-weight:700;min-height:1.6em}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fact{background:rgba(255,255,255,.14);border-radius:12px;padding:10px 14px}
+.fact b{display:block;font-family:var(--display);font-weight:400;font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
+.fact span{font-size:14px;font-weight:700}
+.join{background:var(--card);border-radius:20px;padding:24px 20px;display:flex;flex-direction:column;gap:16px;border:1px solid var(--line)}
+.join h1{font-size:clamp(24px,3.4vw,32px);font-weight:900}
+.join p.lead{color:var(--muted)}
+.closed{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:14px;font-weight:700}
+.kfoot{max-width:1080px;margin:0 auto;padding:0 16px 24px;display:flex;justify-content:flex-end}
+.stafflink{background:none;border:0;color:var(--muted);font-size:13px;padding:10px;user-select:none;-webkit-user-select:none;touch-action:none}
+
+/* 受付完了 */
+.done-overlay{position:fixed;inset:0;background:var(--leaf);color:var(--leaf-ink);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20;overflow:auto}
+.done-box{width:min(520px,100%);display:flex;flex-direction:column;gap:16px;text-align:center}
+.done-box h2{font-size:26px;font-weight:900}
+.done-box .ticket .who{font-size:22px;font-weight:900;overflow-wrap:anywhere}
+.done-box .ticket hr{border:0;border-top:2px dashed #B9B49C;margin:14px 0}
+.done-box .hint{font-weight:700}
+
+/* スタッフ画面 */
+#view-staff .wrap{max-width:880px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:20px}
+.shead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.shead h1{font-family:var(--display);font-weight:400;font-size:24px}
+.shead .date{color:var(--muted);font-size:14px;font-weight:700}
+.shead .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:520px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.tile b{display:block;font-family:var(--display);font-weight:400;font-size:30px;line-height:1.25;font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;font-weight:700;color:var(--muted)}
+.tile.now{background:var(--sun);border-color:var(--sun);color:var(--sun-ink)}
+.tile.now span{color:var(--sun-ink)}
+section>h2{font-size:16px;font-weight:900;margin-bottom:8px;display:flex;gap:8px;align-items:baseline}
+section>h2 em{font-style:normal;color:var(--muted);font-size:14px}
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row.called{border:2px solid var(--sun);border-left-width:10px}
+.row .no{font-family:var(--display);font-size:28px;min-width:2.2ch;text-align:center;font-variant-numeric:tabular-nums;line-height:1}
+.row .who{flex:1 1 140px;min-width:0}
+.row .who b{display:block;font-weight:900;overflow-wrap:anywhere;line-height:1.35}
+.row .who span{font-size:13px;color:var(--muted);font-weight:700}
+.row .acts{display:flex;gap:6px;flex-wrap:wrap}
+.row .acts .btn{min-height:44px;padding:6px 14px;font-size:15px}
+.pill{display:inline-block;border-radius:99px;padding:1px 10px;font-size:12px;font-weight:900;border:1.5px solid currentColor}
+.pill.done{color:var(--ok)}.pill.absent,.pill.cancelled{color:var(--warn)}
+.empty{color:var(--muted);padding:14px;border:1.5px dashed var(--line);border-radius:14px;text-align:center}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px}
+details summary{font-weight:900;padding:10px 0;cursor:pointer}
+details .body{padding:4px 0 14px;display:flex;flex-direction:column;gap:14px}
+.inline{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.inline label.field{flex:1 1 180px}
+.check{display:flex;gap:10px;align-items:center;font-weight:700}
+.check input{flex:none;width:24px;height:24px;accent-color:var(--leaf)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:99px;font-weight:700;z-index:30;max-width:calc(100% - 32px);text-align:center}
+@media (prefers-reduced-motion:no-preference){
+  .done-box .ticket{animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes pop{from{transform:translateY(24px) rotate(-3deg)}to{transform:none}}
+}
+
+/* メニュー選択 */
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px 14px;min-height:64px;width:100%}
+.opt b{display:block;font-weight:900;line-height:1.35;overflow-wrap:anywhere}
+.opt .meta{font-size:14px;color:var(--muted);font-weight:700}
+.opt .when{flex:none;font-family:var(--display);font-size:18px;background:var(--paper);border-radius:10px;padding:6px 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.opt[aria-pressed="true"]{border-color:var(--leaf);box-shadow:inset 8px 0 0 var(--sun)}
+.opt[aria-pressed="true"] .when{background:var(--sun);color:var(--sun-ink)}
+.opt:disabled{opacity:.5;cursor:not-allowed}
+.lbl-b{font-weight:700}
+/* このあとの予約 */
+.upnext{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
+.upnext .u{display:flex;gap:12px;align-items:baseline;background:rgba(255,255,255,.14);border-radius:10px;padding:8px 12px;font-weight:700}
+.upnext .u .t{font-family:var(--display);font-variant-numeric:tabular-nums;font-size:20px;flex:none}
+.upnext .u .n{flex:none}
+.upnext .u .w{min-width:0;overflow-wrap:anywhere}
+.upnext .none{opacity:.85;font-weight:700}
+.ticket .num.small{font-size:clamp(34px,5vw,50px);margin:16px 0 12px;white-space:nowrap}
+.setup{background:var(--sun);color:var(--sun-ink);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;font-weight:700}
+.done-box .ticket .no{font-weight:900;font-size:18px}
+/* 出店者画面 */
+.row .time{font-family:var(--display);font-variant-numeric:tabular-nums;font-size:18px;line-height:1.2;flex:none;min-width:5.4ch}
+.row .time small{display:block;font-family:var(--body);font-size:12px;font-weight:700;color:var(--muted)}
+.row.now{border:2px solid var(--sun);border-left-width:10px}
+.row.off{opacity:.6}
+.pill.now{color:var(--ok)}.pill.past{color:var(--muted)}.pill.next{color:var(--leaf)}
+.storage{font-size:13px;color:var(--muted);font-weight:700}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) 76px 100px;gap:8px;align-items:center}
+.mgrid .hd{font-size:13px;font-weight:700;color:var(--muted)}
+.mgrid input{padding:10px;min-height:48px}
+input[type=time]{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;min-height:52px;max-width:180px}
+/* QRコード */
+.qrs{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.qr{background:#fff;color:#15251E;border-radius:14px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:900;width:168px;text-align:center;border:1px solid var(--line)}
+.qr canvas{width:132px;height:132px;image-rendering:pixelated}
+.qr span{overflow-wrap:anywhere;line-height:1.3;font-size:15px}
+.kqr{max-width:1080px;margin:0 auto;padding:0 16px 8px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.kqr h2{font-size:16px;font-weight:900}
+.qgrid{display:flex;flex-direction:column;gap:12px}
+.qrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;border:1.5px dashed var(--line);border-radius:12px;padding:10px}
+.qrow .hd{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--muted)}
+.qrow input{padding:10px;min-height:48px}
+.qrow input[id^="q-perk"]{grid-column:1/-1}
+@media (max-width:520px){.qrow{grid-template-columns:minmax(0,1fr)}}
+.qr .perk{font-style:normal;font-size:13px;line-height:1.35;background:var(--sun);color:var(--sun-ink);border-radius:8px;padding:4px 8px;overflow-wrap:anywhere;width:100%}
+.howto ol{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:8px}
+.howto p{color:var(--muted);font-size:15px}
+/* 時間をえらぶ */
+.times{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;max-height:300px;overflow:auto;padding:2px}
+.tm{border:2px solid var(--line);background:var(--card);border-radius:10px;min-height:48px;padding:4px;font-family:var(--display);font-size:17px;font-variant-numeric:tabular-nums}
+.tm[aria-pressed="true"]{background:var(--sun);border-color:var(--sun);color:var(--sun-ink)}
+.tm:disabled{opacity:.4;text-decoration:line-through;cursor:not-allowed;background:var(--paper)}
+.times .none{grid-column:1/-1;color:var(--muted);font-weight:700}
+.legend{font-size:13px;color:var(--muted);font-weight:700}
+select{font:inherit;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;min-height:52px;width:100%}
+input[type=date]{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;min-height:52px;max-width:200px}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+</head>
+<body>
+<div class="awning-wrap"><div class="awning" aria-hidden="true"></div></div>
+<div id="note" class="note" hidden></div>
+
+<!-- お客さん用：受付画面 -->
+<main id="view-kiosk">
+  <div class="wrap">
+    <div class="board">
+      <div class="booth" id="k-booth">ご予約受付</div>
+      <h2>ただいま</h2>
+      <div class="ticket" style="--notch:var(--leaf)">
+        <div class="lbl" id="k-now-lbl">受付番号</div>
+        <div class="num" id="k-now">–</div>
+        <div class="sub" id="k-now-sub">空いています</div>
+      </div>
+      <h2>このあとのご予約</h2>
+      <div class="upnext" id="k-upnext"></div>
+      <div class="facts">
+        <div class="fact"><b id="k-count">0件</b><span>このあとのご予約</span></div>
+        <div class="fact"><b id="k-first">いますぐ</b><span>いちばん早い空き</span></div>
+      </div>
+    </div>
+
+    <form class="join" id="k-form" novalidate>
+      <h1>時間を予約する</h1>
+      <p class="lead">メニューと時間を選んで、お名前を入れてください。予約した時刻に、このブースへお戻りください。</p>
+      <div class="setup" id="k-setup" hidden>
+        <span>まだメニューが登録されていません。出店者の方は、先にブース名とメニューを登録してください。</span>
+        <button type="button" class="btn" id="k-setup-go">設定をはじめる</button>
+      </div>
+      <div class="closed" id="k-closed" hidden>ただいま受付をお休みしています。</div>
+      <div id="k-fields" style="display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span class="lbl-b" id="k-menu-lbl">メニュー</span>
+          <div class="opts" id="k-opts" role="group" aria-labelledby="k-menu-lbl"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span class="lbl-b" id="k-time-lbl">時間 <small class="legend">線で消してある時間は予約済みです</small></span>
+          <div class="times" id="k-times" role="group" aria-labelledby="k-time-lbl"></div>
+        </div>
+        <label class="field" for="k-name">お名前 <small>ニックネームでも大丈夫です</small>
+          <input type="text" id="k-name" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="例：さくら">
+        </label>
+        <div class="err" id="k-err" role="alert"></div>
+        <button type="submit" class="btn primary big" id="k-submit">予約する</button>
+      </div>
+    </form>
+  </div>
+  <div class="kqr" id="k-qr-box" hidden>
+    <h2>こちらもどうぞ（スマホのカメラで読み取れます）</h2>
+    <div class="qrs" id="k-qrs"></div>
+  </div>
+  <div class="kfoot"><button type="button" class="stafflink" id="to-staff">出店者用（長押し）</button></div>
+</main>
+
+<!-- 受付完了 -->
+<div class="done-overlay" id="done" hidden role="dialog" aria-modal="true" aria-labelledby="done-title">
+  <div class="done-box">
+    <h2 id="done-title">ご予約を受け付けました</h2>
+    <div class="ticket" style="--notch:var(--leaf)">
+      <div class="lbl" id="d-lbl">ご案内の時刻</div>
+      <div class="num" id="d-time">00:00</div>
+      <div class="sub" id="d-msg"></div>
+      <hr>
+      <div class="no" id="d-no"></div>
+      <div class="who" id="d-who"></div>
+      <div class="sub" id="d-menu"></div>
+    </div>
+    <p class="hint">この画面を写真に撮っておいてください。時刻になったら、このブースへお戻りください。</p>
+    <div class="qrs" id="d-qrs" hidden></div>
+    <button type="button" class="btn sun big" id="d-close">とじる</button>
+  </div>
+</div>
+
+<!-- 出店者用：管理画面 -->
+<main id="view-staff" hidden>
+  <div class="wrap">
+    <div class="shead">
+      <div>
+        <h1 id="s-booth">ご予約受付</h1>
+        <div class="date" id="s-date"></div>
+      </div>
+      <div class="tools">
+        <claude-share></claude-share>
+        <button type="button" class="btn quiet" id="to-kiosk">お客さん用の受付画面にする</button>
+      </div>
+    </div>
+
+    <div class="tiles">
+      <div class="tile now"><b id="t-now">–</b><span id="t-now-lbl">いまの方</span></div>
+      <div class="tile"><b id="t-next">0</b><span>このあと（件）</span></div>
+      <div class="tile"><b id="t-all">0</b><span>本日の受付（件）</span></div>
+      <div class="tile"><b id="t-sales">¥0</b><span>本日の売上見込み</span></div>
+    </div>
+
+    <section>
+      <h2>本日の予約 <em id="h-list"></em></h2>
+      <div class="rows" id="list-today"></div>
+    </section>
+
+    <section id="later-box" hidden>
+      <h2>先の日の予約</h2>
+      <div class="rows" id="list-later"></div>
+    </section>
+
+    <details>
+      <summary>予約を手で入れる（事前予約など）</summary>
+      <form class="body" id="a-form" novalidate>
+        <p style="color:var(--muted);font-size:15px">LINEなどで先に受けた予約を、日付と時刻を指定して入れておけます。その時間は受付画面で予約済みになります。</p>
+        <div class="inline">
+          <label class="field" for="a-date" style="flex:0 1 200px">日付
+            <input type="date" id="a-date">
+          </label>
+          <label class="field" for="a-time" style="flex:0 1 160px">開始時刻
+            <input type="time" id="a-time">
+          </label>
+        </div>
+        <label class="field" for="a-menu">メニュー
+          <select id="a-menu"></select>
+        </label>
+        <label class="field" for="a-name">お名前
+          <input type="text" id="a-name" maxlength="20" autocomplete="off">
+        </label>
+        <div class="inline">
+          <button type="submit" class="btn primary" id="a-submit">予約を入れる</button>
+          <span class="err" id="a-err" role="alert"></span>
+        </div>
+      </form>
+    </details>
+
+    <details>
+      <summary>休憩を入れる</summary>
+      <form class="body" id="b-form" novalidate>
+        <p style="color:var(--muted);font-size:15px">今日の休憩を、時刻を指定して入れます。その間は予約が入りません。</p>
+        <div class="inline">
+          <label class="field" for="b-time" style="flex:0 1 160px">開始時刻
+            <input type="time" id="b-time">
+          </label>
+          <label class="field" for="b-min" style="flex:0 1 160px">長さ（分）
+            <input type="number" id="b-min" min="5" max="180" value="15" inputmode="numeric">
+          </label>
+          <button type="submit" class="btn primary" id="b-submit">休憩を入れる</button>
+        </div>
+      </form>
+    </details>
+
+    <details id="settings">
+      <summary>設定（ブース名・メニュー・出店時間）</summary>
+      <form class="body" id="c-form" novalidate>
+        <label class="field" for="c-booth">ブース名 <small>受付画面のいちばん上に出ます</small>
+          <input type="text" id="c-booth" maxlength="30" autocomplete="off">
+        </label>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <span class="lbl-b">メニュー <small style="font-weight:500;color:var(--muted)">使わない行は空のままで大丈夫です。料金0円は「無料」と表示します。</small></span>
+          <div class="mgrid" id="c-menus">
+            <span class="hd">メニュー名</span><span class="hd">時間（分）</span><span class="hd">料金（円）</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <span class="lbl-b">QRコード <small style="font-weight:500;color:var(--muted)">公式LINEやサイトなど、お客さんに読み取ってほしいリンク。受付画面と予約完了の画面に出ます。特典は、ある人だけ入れてください。</small></span>
+          <div class="qgrid">
+            <div class="qrow">
+              <span class="hd">QRコード1</span>
+              <input type="text" id="q-label-0" maxlength="20" autocomplete="off" aria-label="QRコード1の名前" placeholder="表示する名前（例：公式LINE）">
+              <input type="text" id="q-url-0" maxlength="300" autocomplete="off" inputmode="url" aria-label="QRコード1のリンク" placeholder="リンク（https:// から）">
+              <input type="text" id="q-perk-0" maxlength="40" autocomplete="off" aria-label="QRコード1の特典" placeholder="特典（例：登録で100円引き）">
+            </div>
+            <div class="qrow">
+              <span class="hd">QRコード2</span>
+              <input type="text" id="q-label-1" maxlength="20" autocomplete="off" aria-label="QRコード2の名前" placeholder="表示する名前（例：ホームページ）">
+              <input type="text" id="q-url-1" maxlength="300" autocomplete="off" inputmode="url" aria-label="QRコード2のリンク" placeholder="リンク（https:// から）">
+              <input type="text" id="q-perk-1" maxlength="40" autocomplete="off" aria-label="QRコード2の特典" placeholder="特典（例：登録で100円引き）">
+            </div>
+            <div class="qrow">
+              <span class="hd">QRコード3</span>
+              <input type="text" id="q-label-2" maxlength="20" autocomplete="off" aria-label="QRコード3の名前" placeholder="表示する名前（例：ホームページ）">
+              <input type="text" id="q-url-2" maxlength="300" autocomplete="off" inputmode="url" aria-label="QRコード3のリンク" placeholder="リンク（https:// から）">
+              <input type="text" id="q-perk-2" maxlength="40" autocomplete="off" aria-label="QRコード3の特典" placeholder="特典（例：登録で100円引き）">
+            </div>
+          </div>
+        </div>
+        <label class="field" for="c-gap">予約と予約のあいだの準備時間（分） <small>片付けや準備の時間。いらなければ0</small>
+          <input type="number" id="c-gap" min="0" max="60" value="0" inputmode="numeric" style="max-width:140px">
+        </label>
+        <label class="field" for="c-step">予約枠の刻み <small>受付画面に並ぶ時刻の間隔です</small>
+          <select id="c-step" style="max-width:320px">
+            <option value="0">メニューの時間に合わせる（おすすめ）</option>
+            <option value="5">5分ごと</option>
+            <option value="10">10分ごと</option>
+            <option value="15">15分ごと</option>
+            <option value="20">20分ごと</option>
+            <option value="30">30分ごと</option>
+            <option value="60">60分ごと</option>
+          </select>
+        </label>
+        <label class="check" for="c-lanes"><input type="checkbox" id="c-lanes"> <span>メニューごとに別々の予約枠にする<small style="display:block;font-weight:500;color:var(--muted)">メニューごとに担当者が違うブース向け。同じ時間に、メニューごとに1件ずつ予約できます</small></span></label>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span class="lbl-b">出店時間 <small style="font-weight:500;color:var(--muted)">この時間の中で予約枠を作ります。当日入れてください</small></span>
+          <div class="inline">
+            <label class="field" for="c-start" style="flex:0 1 180px">開始
+              <input type="time" id="c-start">
+            </label>
+            <label class="field" for="c-close" style="flex:0 1 180px">終了
+              <input type="time" id="c-close">
+            </label>
+          </div>
+        </div>
+        <label class="check" for="c-open"><input type="checkbox" id="c-open" checked> 受付中にする（外すと予約できなくなります）</label>
+        <div class="inline">
+          <button type="submit" class="btn primary" id="c-save">設定を保存する</button>
+          <span class="err" id="c-msg" role="status"></span>
+        </div>
+        <p class="storage" id="c-storage"></p>
+        <div class="inline" id="purge-box" hidden>
+          <button type="button" class="btn danger" id="purge">前の日までの記録を消す</button>
+          <button type="button" class="btn danger" id="purge-yes" hidden>本当に消す</button>
+          <button type="button" class="btn quiet" id="purge-no" hidden>やめる</button>
+        </div>
+      </form>
+    </details>
+
+    <details class="howto">
+      <summary>はじめての方へ（使い方）</summary>
+      <div class="body">
+        <ol>
+          <li>上の「設定」を開いて、ブース名とメニュー（名前・時間・料金）を入れて「設定を保存する」を押します。</li>
+          <li>同じ設定で、出店時間（開始と終了）を入れます。読み取ってほしいQRコード（公式LINEなど）や特典もここです。</li>
+          <li>「お客さん用の受付画面にする」を押して、この端末をブースの見える場所に置きます。</li>
+          <li>お客さんがメニューと空いている時間を選んで名前を入れると、予約が入ります。あとは時刻に戻ってきてもらうだけです。</li>
+          <li>先に受けた予約は「予約を手で入れる」から、休憩は「休憩を入れる」から入れておけます。</li>
+          <li>この画面に戻るときは、受付画面の右下にある「出店者用」を長押しします。</li>
+        </ol>
+        <p>設定と予約は、この端末のこのブラウザの中だけに入ります。当日はいつも同じ端末・同じアプリで開いてください。画面が消えないよう、自動ロックを切って充電しながら使うと安心です。</p>
+      </div>
+    </details>
+  </div>
+</main>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const TAB = "tab-" + Math.random().toString(36).slice(2, 10);
+const MIN = 60000, MENU_ROWS = 6, QR_ROWS = 3, KEY = "marche-yoyaku-v1";
+
+// 設定のメニュー行（入力欄）を用意する
+for (let i = 0; i < MENU_ROWS; i++){
+  const mk = (id, type, label, attrs) => { const e = document.createElement("input"); e.type = type; e.id = id; e.autocomplete = "off"; e.setAttribute("aria-label", "メニュー" + (i + 1) + "の" + label); Object.assign(e, attrs); return e; };
+  $("c-menus").append(
+    mk("m-name-" + i, "text", "名前", {maxLength: 24, placeholder: i === 0 ? "例：手相鑑定" : ""}),
+    mk("m-min-" + i, "number", "時間（分）", {min: 1, max: 240, inputMode: "numeric", placeholder: i === 0 ? "10" : ""}),
+    mk("m-price-" + i, "number", "料金（円）", {min: 0, max: 999999, inputMode: "numeric", placeholder: i === 0 ? "1000" : ""})
+  );
+}
+
+function today(){
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function hm(ms){ const d = new Date(ms); return d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0"); }
+function yen(n){ return n > 0 ? "¥" + Number(n).toLocaleString("ja-JP") : "無料"; }
+function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+/* ---- 状態 ---- */
+const S = {
+  db: null,
+  kind: "loading",            // loading | db | device | memory
+  day: today(),
+  bookings: new Map(),        // id -> 予約
+  cfg: {booth: "", open: true, start: "", close: "", gap: 0, step: 0, lanes: false, menus: [], qrs: []},
+  cfgLoaded: false,
+  cfgDirty: false,
+  counter: {day: "", last: 0},
+  sel: 0,
+  selTime: null,
+  view: "kiosk"
+};
+let unsubB = null, loadTimer = null;
+
+/* ---- 時刻の計算 ---- */
+function timeOn(dayStr, hhmm){
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || "");
+  if (!m) return null;
+  const p = dayStr.split("-").map(Number);
+  return new Date(p[0], p[1] - 1, p[2], Number(m[1]), Number(m[2]), 0, 0).getTime();
+}
+// この予約が、その枠（lane＝メニュー名。nullは全部）をふさぐか
+function blocks(o, lane, lanes){
+  return o.status === "booked" && (o.kind === "break" || lane === null || !lanes || o.menu === lane);
+}
+function isFree(list, day, lane, start, minutes, gap, lanes, skipId){
+  const end = start + (minutes + gap) * MIN;
+  return !list.some(o => o.id !== skipId && o.day === day && blocks(o, lane, lanes) && o.start < end && start < o.end + gap * MIN);
+}
+// 出店時間の中に並ぶ予約枠。過ぎた枠は出さない。
+function slotsFor(list, cfg, day, menu, now){
+  const anchor = timeOn(day, cfg.start) ?? Math.floor(now / 3600000) * 3600000;
+  const close = timeOn(day, cfg.close) ?? timeOn(day, "23:59");
+  const step = (cfg.step || menu.minutes + cfg.gap) * MIN, out = [];
+  for (let t = anchor; t + menu.minutes * MIN <= close && out.length < 300; t += step){
+    if (t < now - 3 * MIN) continue;
+    out.push({t, free: isFree(list, day, menu.name, t, menu.minutes, cfg.gap, cfg.lanes)});
+  }
+  return out;
+}
+function phase(b, now){
+  if (b.status !== "booked") return b.status;
+  return now < b.start ? "next" : now < b.end ? "now" : "past";
+}
+
+/* ---- 保存 ---- */
+function setNote(text, bad){
+  const n = $("note"); n.hidden = !text; n.textContent = text || ""; n.classList.toggle("bad", !!bad);
+}
+let toastTimer;
+function toast(text){
+  const t = $("toast"); t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+}
+function cleanCfg(d){
+  d = d || {};
+  const menus = Array.isArray(d.menus) ? d.menus.filter(m => m && typeof m.name === "string" && Number(m.minutes) >= 1)
+    .slice(0, MENU_ROWS).map(m => ({name: m.name.slice(0, 24), minutes: Math.min(240, Math.round(Number(m.minutes))), price: Math.max(0, Math.round(Number(m.price) || 0))})) : [];
+  return {
+    booth: typeof d.booth === "string" ? d.booth.slice(0, 30) : "",
+    open: d.open !== false,
+    lanes: d.lanes === true,
+    step: [5, 10, 15, 20, 30, 60].includes(Number(d.step)) ? Number(d.step) : 0,
+    start: /^\d{1,2}:\d{2}$/.test(d.start || "") ? d.start : "",
+    close: /^\d{1,2}:\d{2}$/.test(d.close || "") ? d.close : "",
+    gap: Math.min(60, Math.max(0, Math.round(Number(d.gap) || 0))),
+    menus,
+    qrs: Array.isArray(d.qrs) ? d.qrs.filter(q => q && typeof q.url === "string" && /^https:\/\/\S+$/.test(q.url))
+      .slice(0, QR_ROWS).map(q => ({label: String(q.label || "").slice(0, 20), url: q.url.slice(0, 300), perk: String(q.perk || "").slice(0, 40)})) : []
+  };
+}
+// QRコードを1枚描く（白地に黒。読み取りやすいよう余白つき）
+function qrCard(q){
+  try {
+    const code = qrcode(0, "M"); code.addData(q.url); code.make();
+    const n = code.getModuleCount(), pad = 3, sc = 6;
+    const c = document.createElement("canvas"); c.width = c.height = (n + pad * 2) * sc;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#000";
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (code.isDark(y, x)) g.fillRect((x + pad) * sc, (y + pad) * sc, sc, sc);
+    c.setAttribute("role", "img"); c.setAttribute("aria-label", (q.label || "リンク") + "のQRコード");
+    const card = el("div", "qr"); card.append(c, el("span", null, q.label || "QRコード"));
+    if (q.perk) card.append(el("em", "perk", q.perk));
+    return card;
+  } catch (e) { return null; }
+}
+function saveDevice(){
+  if (S.kind !== "device") return;
+  try {
+    localStorage.setItem(KEY, JSON.stringify({cfg: S.cfg, counter: S.counter, bookings: [...S.bookings.values()]}));
+  } catch (e) {
+    S.kind = "memory";
+    setNote("この端末では保存ができません。ページを閉じると予約が消えます。", true);
+  }
+}
+function loadDevice(){
+  S.kind = "device";
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw){
+      const d = JSON.parse(raw);
+      S.cfg = cleanCfg(d.cfg);
+      if (d.counter && d.counter.day === S.day) S.counter = {day: S.day, last: d.counter.last | 0};
+      // 前の日の予約（お名前を含む）は端末に残さない
+      for (const b of d.bookings || []) if (b && b.day >= S.day && b.id) S.bookings.set(b.id, b);
+    }
+    localStorage.setItem(KEY + "-test", "1"); localStorage.removeItem(KEY + "-test");
+  } catch (e) {
+    S.kind = "memory";
+    setNote("この端末では保存ができません。ページを閉じると予約が消えます。", true);
+  }
+  S.cfgLoaded = true;
+}
+function subscribe(){
+  if (unsubB) unsubB();
+  S.bookings = new Map();
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(() => setNote("データにつながりにくくなっています。表示が最新でないかもしれません。"), 10000);
+  unsubB = S.db.collection("bookings").where("day", ">=", S.day).onSnapshot(snap => {
+    S.bookings = new Map(snap.docs.map(d => [d.id, Object.assign({id: d.id}, d.data())]));
+    if (!snap.metadata.fromCache){ clearTimeout(loadTimer); setNote(""); }
+    render();
+  }, () => {
+    clearTimeout(loadTimer);
+    setNote("データにつながらなくなりました。ページを開き直してください。", true);
+  });
+}
+function subscribeConfig(){
+  S.db.doc("config/main").onSnapshot(snap => {
+    if (snap.exists) S.cfg = cleanCfg(snap.data());
+    if (!snap.metadata.fromCache || snap.exists) S.cfgLoaded = true;
+    fillConfigForm(); render();
+  }, () => { S.cfgLoaded = true; render(); });
+}
+
+async function nextNumber(){
+  const localMax = Math.max(0, ...[...S.bookings.values()].filter(b => b.day === S.day).map(b => b.no | 0));
+  if (S.kind !== "db"){
+    const last = S.counter.day === S.day ? S.counter.last : 0;
+    S.counter = {day: S.day, last: Math.max(last, localMax) + 1};
+    return S.counter.last;
+  }
+  const ref = S.db.doc("meta/counter");
+  try {
+    // 2台で同時に受付しても同じ番号にならないよう、短いロックを取ってから番号を進める
+    let got = false;
+    for (let i = 0; i < 10 && !got; i++){
+      got = (await ref.acquire({holder: TAB, ttlMs: 4000})).acquired;
+      if (!got) await sleep(300 + Math.random() * 300);
+    }
+    if (!got) return localMax + 1;
+    const snap = await ref.get();
+    const d = snap.exists ? snap.data() : {};
+    const n = Math.max(d.day === S.day ? (d.last | 0) : 0, localMax) + 1;
+    try { await ref.update({day: S.day, last: n}); }
+    catch (e) { await ref.set({day: S.day, last: n}); }
+    return n;
+  } catch (e) { return localMax + 1; }
+}
+
+async function createBooking(kind, name, menu, start, day){
+  const lane = kind === "break" ? null : menu.name;
+  const free = () => isFree([...S.bookings.values()], day, lane, start, menu.minutes, S.cfg.gap, S.cfg.lanes);
+  if (!free()) throw {taken: true};
+  let no = 0;
+  if (kind === "visit") no = day === S.day ? await nextNumber()
+    : Math.max(0, ...[...S.bookings.values()].filter(b => b.day === day).map(b => b.no | 0)) + 1;
+  if (!free()) throw {taken: true};
+  const b = {day, no, kind, name, menu: menu.name, minutes: menu.minutes, price: menu.price,
+    start, end: start + menu.minutes * MIN, status: "booked", createdAt: Date.now()};
+  if (S.kind === "db"){
+    const ref = S.db.collection("bookings").doc();
+    await ref.set(b);
+    b.id = ref.id;
+  } else {
+    b.id = "d" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+  S.bookings.set(b.id, b);
+  saveDevice(); render();
+  return b;
+}
+async function patchBooking(id, fields){
+  if (S.kind === "db") await S.db.doc("bookings/" + id).update(fields);
+  const cur = S.bookings.get(id);
+  if (cur) S.bookings.set(id, Object.assign({}, cur, fields));
+  saveDevice(); render();
+}
+
+/* ---- 表示 ---- */
+const LABEL = {next: "このあと", now: "いま", past: "終了", cancelled: "取り消し", absent: "来なかった"};
+let exportRows = [];
+addEventListener("claude:export", e => e.detail.setRows("#list-today", exportRows));
+
+// 中身が変わったときだけ作り直す（押している途中のボタンを消さないため）
+function paint(box, sig, build){
+  if (box._sig === sig) return;
+  box._sig = sig; box.replaceChildren(...build());
+}
+function dayLabel(dayStr){
+  const p = dayStr.split("-").map(Number);
+  return new Date(p[0], p[1] - 1, p[2]).toLocaleDateString("ja-JP", {month: "numeric", day: "numeric", weekday: "short"});
+}
+
+function render(){
+  const now = Date.now();
+  const ready = S.kind !== "loading" && S.cfgLoaded;
+  const booth = S.cfg.booth || "ご予約受付";
+  const everything = [...S.bookings.values()].sort((a, b) => a.start - b.start);
+  const all = everything.filter(b => b.day === S.day);
+  const later = everything.filter(b => b.day > S.day);
+  const booked = all.filter(b => b.status === "booked");
+  const curs = booked.filter(b => phase(b, now) === "now");
+  const next = booked.filter(b => phase(b, now) === "next");
+  const visits = all.filter(b => b.kind === "visit");
+  const menus = S.cfg.menus;
+  const slots = menus.map(m => slotsFor(everything, S.cfg, S.day, m, now));
+  const freeCount = slots.map(l => l.filter(x => x.free).length);
+  if (!freeCount[S.sel]){ const i = freeCount.findIndex(n => n > 0); if (i >= 0){ S.sel = i; S.selTime = null; } }
+  const mine = slots[S.sel] || [];
+  if (!mine.some(x => x.free && x.t === S.selTime)){ const f = mine.find(x => x.free); S.selTime = f ? f.t : null; }
+
+  /* 受付画面 */
+  $("k-booth").textContent = booth;
+  const knum = $("k-now"), cur = curs[0];
+  knum.classList.toggle("small", curs.length !== 1 || cur.kind === "break");
+  $("k-now-lbl").textContent = curs.length === 1 && cur.kind === "visit" ? "受付番号" : "ただいま";
+  if (!cur){ knum.textContent = "空いています"; $("k-now-sub").textContent = next.length ? "次のご予約は " + hm(next[0].start) + " から" : "ご予約をどうぞ"; }
+  else if (curs.length > 1){ knum.textContent = "ご案内中"; $("k-now-sub").textContent = curs.map(b => b.kind === "break" ? "休憩" : b.no + "番").join("・"); }
+  else if (cur.kind === "break"){ knum.textContent = "休憩中"; $("k-now-sub").textContent = hm(cur.end) + " に戻ります"; }
+  else { knum.textContent = cur.no; $("k-now-sub").textContent = cur.name + " 様・" + hm(cur.end) + " まで"; }
+
+  paint($("k-upnext"), JSON.stringify([next.map(b => [b.id, b.start, b.name]), S.cfg.lanes]), () =>
+    next.length ? next.map(b => {
+      const u = el("div", "u");
+      u.append(el("span", "t", hm(b.start)));
+      if (b.kind === "break") u.append(el("span", "w", "休憩（" + hm(b.end) + " まで）"));
+      else u.append(el("span", "n", b.no + "番"), el("span", "w", b.name + " 様" + (S.cfg.lanes ? "（" + b.menu + "）" : "")));
+      return u;
+    }) : [el("div", "none", "まだご予約はありません")]);
+  $("k-count").textContent = next.filter(b => b.kind === "visit").length + "件";
+  const firsts = slots.map(l => l.find(x => x.free)).filter(Boolean).map(x => x.t);
+  $("k-first").textContent = firsts.length ? hm(Math.min(...firsts)) : "–";
+
+  const noMenu = ready && menus.length === 0;
+  const full = ready && menus.length > 0 && firsts.length === 0;
+  $("k-setup").hidden = !noMenu;
+  $("k-closed").hidden = !(ready && !noMenu && (!S.cfg.open || full));
+  $("k-closed").textContent = full && S.cfg.open ? "本日の予約枠はすべて埋まりました。ありがとうございました。" : "ただいま受付をお休みしています。";
+  $("k-fields").hidden = noMenu;
+  paint($("k-opts"), JSON.stringify([menus, freeCount, S.sel, S.cfg.open]), () =>
+    menus.map((m, i) => {
+      const b = el("button", "opt"); b.type = "button";
+      b.setAttribute("aria-pressed", String(i === S.sel && freeCount[i] > 0));
+      b.disabled = !freeCount[i] || !S.cfg.open;
+      const left = el("span");
+      left.append(el("b", null, m.name), el("span", "meta", m.minutes + "分・" + yen(m.price)));
+      b.append(left, el("span", "when", freeCount[i] ? "空き" + freeCount[i] + "枠" : "満席"));
+      b.addEventListener("click", () => { S.sel = i; S.selTime = null; render(); });
+      return b;
+    }));
+  paint($("k-times"), JSON.stringify([S.sel, mine, S.selTime, S.cfg.open]), () =>
+    mine.length ? mine.map(x => {
+      const b = el("button", "tm", hm(x.t)); b.type = "button";
+      b.disabled = !x.free || !S.cfg.open;
+      b.setAttribute("aria-pressed", String(x.free && x.t === S.selTime));
+      b.setAttribute("aria-label", hm(x.t) + (x.free ? "" : "（予約済み）"));
+      b.addEventListener("click", () => { S.selTime = x.t; render(); });
+      return b;
+    }) : [el("div", "none", menus.length ? "本日の予約枠は終わりました。" : "")]);
+  const ks = $("k-submit");
+  ks.disabled = !ready || !S.cfg.open || S.selTime == null || busy.kiosk;
+  ks.textContent = !ready ? "準備中…" : S.selTime == null ? "予約する" : hm(S.selTime) + " で予約する";
+
+  const qrOk = typeof qrcode === "function" && S.cfg.qrs.length > 0;
+  for (const id of ["k-qrs", "d-qrs"]) paint($(id), JSON.stringify(S.cfg.qrs) + qrOk, () => qrOk ? S.cfg.qrs.map(qrCard).filter(Boolean) : []);
+  $("k-qr-box").hidden = !qrOk; $("d-qrs").hidden = !qrOk;
+
+  /* 出店者画面 */
+  $("s-booth").textContent = booth;
+  $("s-date").textContent = new Date().toLocaleDateString("ja-JP", {month: "long", day: "numeric", weekday: "short"}) + "・いま " + hm(now);
+  $("t-now").textContent = !cur ? "空き" : curs.length > 1 ? curs.length + "件" : cur.kind === "break" ? "休憩" : cur.no + "番";
+  $("t-now-lbl").textContent = cur ? (curs.length > 1 ? "ご案内中" : hm(cur.end) + " まで") : "いまの方";
+  $("t-next").textContent = next.filter(b => b.kind === "visit").length;
+  $("t-all").textContent = visits.filter(b => b.status !== "cancelled").length;
+  $("t-sales").textContent = "¥" + visits.filter(b => b.status === "booked").reduce((n, b) => n + (Number(b.price) || 0), 0).toLocaleString("ja-JP");
+  const last = booked[booked.length - 1];
+  $("h-list").textContent = last && last.end > now ? "最後の予約は " + hm(last.end) + " まで" : "";
+
+  paint($("list-today"), JSON.stringify(all.map(b => [b.id, b.status, phase(b, now), b.start, b.end])), () =>
+    all.length ? all.map(b => rowFor(b, phase(b, now), false)) : [el("div", "empty", "今日の予約はまだありません。受付画面から予約が入るとここに並びます。")]);
+  $("later-box").hidden = !later.length;
+  paint($("list-later"), JSON.stringify(later.map(b => [b.id, b.status, b.start])), () => later.map(b => rowFor(b, phase(b, now), true)));
+  exportRows = all.map(b => ({"時刻": hm(b.start) + "〜" + hm(b.end), "番号": b.kind === "break" ? "" : String(b.no), "お名前": b.kind === "break" ? "休憩" : b.name,
+    "メニュー": b.kind === "break" ? "" : b.menu, "料金": b.kind === "break" ? "" : yen(b.price), "状態": LABEL[phase(b, now)]}));
+
+  const am = $("a-menu");
+  paint(am, JSON.stringify(menus), () => { const keep = am.value; const o = menus.map((m, i) => { const e = el("option", null, m.name + "（" + m.minutes + "分・" + yen(m.price) + "）"); e.value = String(i); return e; }); setTimeout(() => { if (keep && keep < menus.length) am.value = keep; }); return o; });
+
+  $("c-storage").textContent = S.kind === "db" ? "保存先：Claudeのデータベース。同じアカウントで開いた端末どうしで同じ内容になります。"
+    : S.kind === "device" ? "保存先：この端末の中。設定と予約はこの端末だけに入ります。ブラウザのデータを消すと一緒に消えます。過ぎた日の予約は自動で消えます。"
+    : S.kind === "memory" ? "この端末では保存できていません。" : "";
+  $("purge-box").hidden = S.kind !== "db";
+}
+
+function rowFor(b, ph, showDate){
+  const row = el("div", "row" + (ph === "now" ? " now" : "") + (["cancelled", "absent", "past"].includes(ph) ? " off" : ""));
+  const time = el("div", "time", hm(b.start));
+  time.append(el("small", null, "〜" + hm(b.end)));
+  row.append(time);
+  if (b.kind !== "break") row.append(el("div", "no", b.no));
+  const who = el("div", "who");
+  who.append(el("b", null, b.kind === "break" ? "休憩" : b.name + " 様"));
+  const meta = el("span", null, (showDate ? dayLabel(b.day) + "・" : "") + (b.kind === "break" ? b.minutes + "分 " : b.menu + "・" + b.minutes + "分・" + yen(b.price) + " "));
+  meta.append(el("span", "pill " + ph, showDate && ph === "next" ? "予約済み" : LABEL[ph]));
+  who.append(meta);
+  row.append(who);
+  const acts = el("div", "acts");
+  const add = (label, kind, fn) => {
+    const btn = el("button", "btn " + kind, label); btn.type = "button";
+    btn.setAttribute("aria-label", hm(b.start) + " " + (b.kind === "break" ? "休憩" : b.name + "様") + "を" + label);
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try { await fn(); } catch (e) { btn.disabled = false; if (e !== 0) toast("保存できませんでした。もう一度押してください。"); }
+    });
+    acts.append(btn);
+  };
+  if (b.kind === "break"){
+    if (ph === "next" || ph === "now") add("休憩をやめる", "danger", () => patchBooking(b.id, {status: "cancelled"}));
+  } else if (ph === "next"){
+    add("取り消し", "danger", () => patchBooking(b.id, {status: "cancelled"}));
+  } else if (ph === "now"){
+    add("来なかった", "danger", () => patchBooking(b.id, {status: "absent"}));
+  } else if (ph === "past"){
+    add("来なかった", "quiet", () => patchBooking(b.id, {status: "absent"}));
+  }
+  if (ph === "cancelled" || ph === "absent"){
+    add("元に戻す", "quiet", async () => {
+      if (!isFree([...S.bookings.values()], b.day, b.kind === "break" ? null : b.menu, b.start, b.minutes, S.cfg.gap, S.cfg.lanes, b.id)){
+        toast("その時間には別の予約が入っているので戻せません。"); throw 0;
+      }
+      await patchBooking(b.id, {status: "booked"});
+    });
+  }
+  row.append(acts);
+  return row;
+}
+
+/* ---- 予約フォーム ---- */
+const busy = {kiosk: false};
+let closeTimer, closeLeft;
+$("k-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (busy.kiosk || S.kind === "loading" || !S.cfg.open) return;
+  const menu = S.cfg.menus[S.sel], start = S.selTime;
+  if (!menu || start == null) return;
+  const name = $("k-name").value.trim().slice(0, 20);
+  if (!name){ $("k-err").textContent = "お名前を入れてください。"; $("k-name").focus(); return; }
+  $("k-err").textContent = "";
+  busy.kiosk = true; render();
+  try {
+    const b = await createBooking("visit", name, menu, start, S.day);
+    const soon = b.start - Date.now() <= MIN;
+    $("d-lbl").textContent = soon ? "ご案内" : "ご予約の時刻";
+    $("d-time").textContent = soon ? "いますぐ" : hm(b.start);
+    $("d-time").classList.toggle("small", soon);
+    $("d-msg").textContent = soon ? "そのままブースへどうぞ" : "にこのブースへお戻りください（" + hm(b.end) + " まで）";
+    $("d-no").textContent = "受付番号 " + b.no + "番";
+    $("d-who").textContent = b.name + " 様";
+    $("d-menu").textContent = b.menu + "・" + b.minutes + "分・" + yen(b.price);
+    $("k-name").value = "";
+    S.selTime = null;
+    $("done").hidden = false;
+    $("d-close").focus();
+    closeLeft = 30; tickClose();
+  } catch (err) {
+    if (err && err.taken) S.selTime = null;
+    $("k-err").textContent = err && err.taken ? "ごめんなさい、その時間はたった今うまりました。別の時間を選んでください。" : "予約できませんでした。もう一度押してください。";
+  }
+  busy.kiosk = false; render();
+});
+function tickClose(){
+  clearTimeout(closeTimer);
+  $("d-close").textContent = "とじる（" + closeLeft + "秒で自動的に閉じます）";
+  if (closeLeft <= 0) return closeDone();
+  closeTimer = setTimeout(() => { closeLeft--; tickClose(); }, 1000);
+}
+function closeDone(){ clearTimeout(closeTimer); $("done").hidden = true; }
+$("d-close").addEventListener("click", closeDone);
+
+// 出店者が手で入れる予約（事前予約など）
+$("a-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const err = $("a-err"); err.textContent = "";
+  const day = $("a-date").value || S.day, menu = S.cfg.menus[Number($("a-menu").value)];
+  const start = timeOn(day, $("a-time").value), name = $("a-name").value.trim().slice(0, 20);
+  if (!menu){ err.textContent = "先に設定でメニューを登録してください。"; return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < S.day){ err.textContent = "日付は今日か、今日より先の日にしてください。"; $("a-date").focus(); return; }
+  if (start == null){ err.textContent = "開始時刻を入れてください。"; $("a-time").focus(); return; }
+  if (!name){ err.textContent = "お名前を入れてください。"; $("a-name").focus(); return; }
+  $("a-submit").disabled = true;
+  try {
+    const b = await createBooking("visit", name, menu, start, day);
+    $("a-name").value = ""; $("a-time").value = "";
+    toast((day === S.day ? "今日 " : dayLabel(day) + " ") + hm(b.start) + " に予約を入れました");
+  } catch (x) { err.textContent = x && x.taken ? "その時間にはもう予約か休憩が入っています。" : "保存できませんでした。もう一度押してください。"; }
+  $("a-submit").disabled = false;
+});
+
+$("b-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  let minutes = parseInt($("b-min").value, 10);
+  if (!(minutes >= 5)) minutes = 5;
+  if (minutes > 180) minutes = 180;
+  const start = timeOn(S.day, $("b-time").value);
+  if (start == null){ toast("休憩の開始時刻を入れてください。"); $("b-time").focus(); return; }
+  $("b-submit").disabled = true;
+  try {
+    const b = await createBooking("break", "休憩", {name: "休憩", minutes, price: 0}, start, S.day);
+    $("b-time").value = "";
+    toast(hm(b.start) + "〜" + hm(b.end) + " に休憩を入れました");
+  } catch (err) { toast(err && err.taken ? "その時間にはもう予約が入っています。" : "保存できませんでした。もう一度押してください。"); }
+  $("b-submit").disabled = false;
+});
+
+/* ---- 設定 ---- */
+function fillConfigForm(){
+  if (S.cfgDirty) return;
+  $("c-booth").value = S.cfg.booth;
+  $("c-gap").value = String(S.cfg.gap);
+  $("c-close").value = S.cfg.close ? S.cfg.close.padStart(5, "0") : "";
+  $("c-start").value = S.cfg.start ? S.cfg.start.padStart(5, "0") : "";
+  $("c-lanes").checked = S.cfg.lanes;
+  $("c-step").value = String(S.cfg.step);
+  $("c-open").checked = S.cfg.open;
+  for (let i = 0; i < MENU_ROWS; i++){
+    const m = S.cfg.menus[i];
+    $("m-name-" + i).value = m ? m.name : "";
+    $("m-min-" + i).value = m ? String(m.minutes) : "";
+    $("m-price-" + i).value = m ? String(m.price) : "";
+  }
+  for (let i = 0; i < QR_ROWS; i++){
+    const q = S.cfg.qrs[i];
+    $("q-label-" + i).value = q ? q.label : "";
+    $("q-url-" + i).value = q ? q.url : "";
+    $("q-perk-" + i).value = q ? q.perk : "";
+  }
+}
+$("c-form").addEventListener("input", () => { S.cfgDirty = true; $("c-msg").textContent = ""; });
+$("c-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const msg = $("c-msg"); msg.style.color = "";
+  const menus = [];
+  for (let i = 0; i < MENU_ROWS; i++){
+    const name = $("m-name-" + i).value.trim(), minutes = parseInt($("m-min-" + i).value, 10);
+    if (!name && !$("m-min-" + i).value) continue;
+    if (!name || !(minutes >= 1)){ msg.textContent = "メニュー" + (i + 1) + "は、名前と時間（分）の両方を入れてください。"; return; }
+    menus.push({name, minutes, price: $("m-price-" + i).value});
+  }
+  if (!menus.length){ msg.textContent = "メニューを1つ以上入れてください。"; $("m-name-0").focus(); return; }
+  const qrs = [];
+  for (let i = 0; i < QR_ROWS; i++){
+    const label = $("q-label-" + i).value.trim(), url = $("q-url-" + i).value.trim();
+    const perk = $("q-perk-" + i).value.trim();
+    if (!label && !url && !perk) continue;
+    if (!/^https:\/\/\S+$/.test(url)){ msg.textContent = "QRコード" + (i + 1) + "のリンクは https:// から始まるものを入れてください。"; $("q-url-" + i).focus(); return; }
+    qrs.push({label, url, perk});
+  }
+  const st = $("c-start").value, cl = $("c-close").value;
+  if (st && cl && timeOn(S.day, cl) <= timeOn(S.day, st)){ msg.textContent = "出店時間の終了は、開始よりあとの時刻にしてください。"; $("c-close").focus(); return; }
+  const cfg = cleanCfg({booth: $("c-booth").value.trim(), open: $("c-open").checked, lanes: $("c-lanes").checked, step: $("c-step").value, start: st, close: $("c-close").value, gap: $("c-gap").value, menus, qrs});
+  $("c-save").disabled = true;
+  try {
+    if (S.kind === "db") await S.db.doc("config/main").set(cfg);
+    S.cfg = cfg; S.cfgLoaded = true; S.cfgDirty = false; S.sel = 0; S.selTime = null;
+    saveDevice(); fillConfigForm(); render();
+    msg.style.color = "var(--ok)"; msg.textContent = "保存しました";
+  } catch (err) { msg.textContent = "保存できませんでした。もう一度押してください。"; }
+  $("c-save").disabled = false;
+});
+
+function purgeAsk(on){ $("purge").hidden = on; $("purge-yes").hidden = !on; $("purge-no").hidden = !on; }
+$("purge").addEventListener("click", () => purgeAsk(true));
+$("purge-no").addEventListener("click", () => purgeAsk(false));
+$("purge-yes").addEventListener("click", async () => {
+  purgeAsk(false);
+  if (S.kind !== "db") return;
+  $("purge").disabled = true;
+  try {
+    const snap = await S.db.collection("bookings").where("day", "<", S.day).get();
+    for (const d of snap.docs){ await S.db.doc("bookings/" + d.id).delete(); }
+    toast(snap.docs.length ? snap.docs.length + "件の記録を消しました" : "消す記録はありませんでした");
+  } catch (err) { toast("消せませんでした。もう一度押してください。"); }
+  $("purge").disabled = false;
+});
+
+/* ---- 画面の切り替え（#staff / #uketsuke） ---- */
+function showView(){
+  S.view = location.hash === "#staff" ? "staff" : "kiosk";
+  $("view-kiosk").hidden = S.view !== "kiosk";
+  $("view-staff").hidden = S.view !== "staff";
+  if (S.view !== "kiosk") closeDone();
+}
+addEventListener("hashchange", showView);
+$("to-kiosk").addEventListener("click", () => { location.hash = "#uketsuke"; });
+$("k-setup-go").addEventListener("click", () => { location.hash = "#staff"; $("settings").open = true; $("c-booth").focus(); });
+{
+  // お客さんがうっかり開かないよう、出店者画面へは長押しで入る
+  const b = $("to-staff"); let hold;
+  const start = () => { clearTimeout(hold); hold = setTimeout(() => { location.hash = "#staff"; }, 900); };
+  const stop = () => clearTimeout(hold);
+  b.addEventListener("pointerdown", start);
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, stop);
+  b.addEventListener("contextmenu", e => e.preventDefault());
+  b.addEventListener("keydown", e => { if (e.key === "Enter") location.hash = "#staff"; });
+}
+
+/* ---- 起動 ---- */
+async function boot(){
+  showView(); render();
+  // このページの持ち主はデータベースに、それ以外の人は自分の端末の中に保存する
+  let db = null;
+  try {
+    if (window.claude && window.claude.use){
+      const user = await window.claude.use("user");
+      if (user && await user.isOwner()) db = await window.claude.use("db");
+    }
+  } catch (e) { db = null; }
+  if (db){ S.db = db; S.kind = "db"; subscribe(); subscribeConfig(); }
+  else { loadDevice(); fillConfigForm(); }
+  render();
+  // 時計に合わせて表示を進める。日付が変わったらその日の一覧に切り替える。
+  setInterval(() => {
+    const d = today();
+    if (d !== S.day){
+      S.day = d;
+      if (S.kind === "db") subscribe();
+      else { for (const [id, b] of S.bookings) if (b.day < d) S.bookings.delete(id); saveDevice(); }
+    }
+    render();
+  }, 15000);
+}
+boot();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
