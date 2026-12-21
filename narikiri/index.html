@@ -43,7 +43,7 @@ button:focus-visible{outline:3px solid var(--terra);outline-offset:2px}
 .text span.m2{background:var(--p2)}
 .text span.m1.m2{background:linear-gradient(var(--p1) 50%,var(--p2) 50%)}
 </style>
-<div class="text" id="text" aria-label="セリフ">今日はお時間をつくってくださって、ありがとうございます。前に話してくださったお店の夢、ずっと覚えていたんです。実は私が入っているコミュニティに、夢を形にしている仲間がたくさんいて。〇〇さんのお話を聞いて、ここなら力になれるかもって思ったんです。よかったら一度、のぞいてみませんか？</div>
+<div class="text" id="text" aria-label="セリフ">今日はお時間をつくってくださって、ありがとうございます。前に話してくださったお店の夢、ずっと覚えていたんです。あれから、どうなったのか気になっていて。今日はぜひ、その続きを聞かせてください。</div>
 
 <style>
 .tools{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
@@ -58,7 +58,7 @@ button:focus-visible{outline:3px solid var(--terra);outline-offset:2px}
 
 <script>
 {
-const KEY='narikiri-serifu-v1';
+const KEY='narikiri-serifu-v2';
 const box=document.getElementById('text');
 const chars=[...box.textContent];
 box.innerHTML=chars.map((c,i)=>`<span data-i="${i}">${c}</span>`).join('');
